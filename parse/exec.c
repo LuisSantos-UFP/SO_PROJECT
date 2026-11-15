@@ -1,13 +1,13 @@
 #include "header.h"
+#include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include <string.h>
-#include <unistd.h>
 #include <fcntl.h>
+#include <signal.h>
+#include <errno.h>
+#include <string.h>
 
-//void execute_command_list(void){
-//    command_list;
-// }
+int shell_exit = 0;
 
 int is_builtin(CMD *cmd) {
     if (cmd == NULL || cmd->name == NULL) {  return 0; }
@@ -61,7 +61,7 @@ void builtin_history(void){
 }
 
 void builtin_exit(void) {
-    exit(0);
+    shell_exit = 1;
 }
 
 void builtin_help(void) {
@@ -70,6 +70,7 @@ void builtin_help(void) {
     printf("pwd - Print the current working directory.\n");
     printf("echo [text] - Print 'text' to the standard output.\n");
     printf("exit - Exit the shell.\n");
+    printf("history - Show the list of previously entered commands.\n");
     printf("help - Display this help message.\n");
 }
 
@@ -161,34 +162,154 @@ void builtins_redirect(CMD *cmd){
     restore_fd(g_in, g_out, g_err);
 }
 
-void execute_simple(CMD *cmd){ 
-    if (cmd == NULL || cmd->name == NULL) {
+static void sigchld_handler(int sig) {
+    (void)sig;
+    int saved_errno = errno;
+    /* Um único SIGCHLD pode representar vários filhos terminados*/
+    while (waitpid(-1, NULL, WNOHANG) > 0) { }
+    errno = saved_errno;
+}
+
+static void set_handler(int sig, void (*handler)(int), int flags) {
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = handler;
+    sa.sa_flags = flags;
+    sigemptyset(&sa.sa_mask);
+    if (sigaction(sig, &sa, NULL) == -1) { perror("sigaction failed"); }
+}
+
+void setup_signals(void) {
+    set_handler(SIGCHLD, sigchld_handler, SA_RESTART | SA_NOCLDSTOP);
+    set_handler(SIGINT, SIG_IGN, 0);   /* Ctrl+C não mata a shell */
+    set_handler(SIGTSTP, SIG_IGN, 0);  /* Ctrl+Z não suspende a shell */
+}
+
+/* Reposição dos sinais no filho, já que sinais ignorados são herdados pelo execvp*/
+static void reset_signals(void) {
+    set_handler(SIGCHLD, SIG_DFL, 0);
+    set_handler(SIGINT, SIG_DFL, 0);
+    set_handler(SIGTSTP, SIG_DFL, 0);
+}
+
+static void wait_foreground(pid_t pid) {
+    int status;
+    while (waitpid(pid, &status, WUNTRACED) == -1) {
+        if (errno == EINTR) { continue; }
+        if (errno != ECHILD) { perror("Waitpid failed"); }
+        return;
+    }
+    if (WIFSTOPPED(status)) { printf("[Processo %d suspenso]\n", (int)pid); }
+}
+
+static void exec_child(CMD *cmd, int background, int first) {
+    reset_signals();
+
+    if (background) {
+        /* Ctrl+C no terminal não mata tarefas em background */
+        if (setpgid(0, 0) == -1) { perror("setpgid failed"); }
+        if (first) {
+            int fd = open("/dev/null", O_RDONLY);
+            if (fd != -1) {
+                if (dup2(fd, STDIN_FILENO) == -1) { perror("dup2 failed"); }
+                close(fd);
+            }
+        }
+    }
+
+    if (redirections(cmd) == -1) { exit(EXIT_FAILURE); }
+
+    if (is_builtin(cmd)) {          /* built-in dentro de um pipe */
+        run_builtin(cmd);
+        exit(EXIT_SUCCESS);
+    }
+
+    execvp(cmd->name, cmd->argv);
+    perror(cmd->name);
+    exit(EXIT_FAILURE);
+}
+
+static void execute_pipeline(int n) {
+    pid_t *pids = calloc((size_t)n, sizeof(pid_t));
+    if (pids == NULL) { perror("calloc failed"); return; }
+
+    int background = 0;
+    for (CMD *c = command_list; c != NULL; c = c->next) {
+        if (c->background) { background = 1; }
+    }
+
+    int prev_read = -1, started = 0, fds[2];
+
+    for (CMD *cmd = command_list; cmd != NULL; cmd = cmd->next) {
+        int has_next = (cmd->next != NULL);
+
+        if (has_next && pipe(fds) == -1) { perror("Pipe failed"); break; }
+
+        pid_t pid = fork();
+        if (pid < 0) {
+            perror("Fork failed");
+            if (has_next) { close(fds[0]); close(fds[1]); }
+            break;
+        }
+        if (pid == 0) {
+            if (prev_read != -1) {
+                if (dup2(prev_read, STDIN_FILENO) == -1) { perror("dup2 failed"); exit(EXIT_FAILURE); }
+                close(prev_read);
+            }
+            if (has_next) {
+                if (dup2(fds[1], STDOUT_FILENO) == -1) { perror("dup2 failed"); exit(EXIT_FAILURE); }
+                close(fds[0]);
+                close(fds[1]);
+            }
+            exec_child(cmd, background, started == 0);
+        }
+
+        pids[started++] = pid;
+        if (prev_read != -1) { close(prev_read); }
+        if (has_next) { close(fds[1]); prev_read = fds[0]; }
+        else { prev_read = -1; }
+    }
+    if (prev_read != -1) { close(prev_read); }
+
+    if (background) {
+        if (started > 0) { printf("[Processo em background iniciado com PID %d]\n", (int)pids[started - 1]); }
+    } else {
+        for (int j = 0; j < started; j++) { wait_foreground(pids[j]); }
+    }
+    free(pids);
+}
+
+void execute_simple(CMD *cmd) {
+    if (cmd == NULL || cmd->name == NULL) { return; }
+
+    if (is_builtin(cmd)) {
+        builtins_redirect(cmd);
         return;
     }
 
-    if (is_builtin(cmd)) {
-    builtins_redirect(cmd);
-    return;
-    }
-
     pid_t pid = fork();
-    
     if (pid < 0) { perror("Fork failed"); return; }
- 
-    if (pid == 0) { // Processo filho
-        redirections(cmd);
-        execvp(cmd->name, cmd->argv);
-        perror("Exec failed");
-        exit(EXIT_FAILURE);
-    } else { // Processo pai
-        int status;
-        if (cmd->background) {
-            printf("O processo %d esta a correr em background\n", pid);
-            return; // Não espera pelo processo filho
-        }
-        else if (waitpid(pid, &status, 0) == -1) {
-            perror("Waitpid failed");
+    if (pid == 0) { exec_child(cmd, cmd->background, 1); }
+
+    if (cmd->background) {
+        printf("[Processo em background iniciado com PID %d]\n", (int)pid);
+        return;
+    }
+    wait_foreground(pid);
+}
+
+void execute_command_list(void) {
+    if (command_list == NULL || command_list->name == NULL) { return; }
+
+    int n = 0;
+    for (CMD *c = command_list; c != NULL; c = c->next) {
+        if (c->name == NULL) {
+            fprintf(stderr, "Erro de sintaxe: comando vazio num pipe\n");
             return;
         }
+        n++;
     }
+
+    if (n == 1) { execute_simple(command_list); }
+    else { execute_pipeline(n); }
 }

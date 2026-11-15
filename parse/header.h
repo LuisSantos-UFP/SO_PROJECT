@@ -25,8 +25,8 @@ typedef struct command {
     int append;
 } CMD;
 
-extern CMD command_list;
-
+extern CMD *command_list;
+extern int shell_exit;
 
 CMD *insert_command();
 void free_command_list();
@@ -34,3 +34,4 @@ void print_command_list();
 void execute_command_list(void);
 void execute_simple(CMD *);
 void parse_line(char *);
+void setup_signals(void);

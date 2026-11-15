@@ -5,21 +5,17 @@
 
 #include "header.h"
 
-int main(int argc, const char *argv[]) {
+int main(void) {
     char *line;
     
-    while (1) {
+    setup_signals();
+
+    while (!shell_exit) {
         line = readline("msh$ ");
         
         // Trata o sinal EOF (Ctrl+D)
         if (line == NULL) {
             printf("\nExiting...\n");
-            break;
-        }
-        
-        // Verifica se a linha digitada é "exit"
-        if (strcmp(line, "exit") == 0) {
-            free(line); // Libertação da memória de readline antes de sair
             break;
         }
         
@@ -29,12 +25,12 @@ int main(int argc, const char *argv[]) {
         }
         
         parse_line(line);
-        execute_simple(command_list); 
-        //print_command_list();
+        execute_command_list(); 
         free_command_list();
         
         free(line); // Liberta a memória alocada por readline
     }
     
+    clear_history();
     return 0;
 }
