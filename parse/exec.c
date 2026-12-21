@@ -11,7 +11,11 @@ int shell_exit = 0;
 
 int is_builtin(CMD *cmd) {
     if (cmd == NULL || cmd->name == NULL) {  return 0; }
+<<<<<<< HEAD
     if (strcmp(cmd->name, "cd") == 0 || strcmp(cmd->name, "pwd") == 0 || strcmp(cmd->name, "echo") == 0 || strcmp(cmd->name, "exit") == 0 || strcmp(cmd->name, "help") == 0 || strcmp(cmd->name, "history") == 0 || strcmp(cmd->name, "indexer") == 0) {
+=======
+    if (strcmp(cmd->name, "cd") == 0 || strcmp(cmd->name, "pwd") == 0 || strcmp(cmd->name, "echo") == 0 || strcmp(cmd->name, "exit") == 0 || strcmp(cmd->name, "help") == 0 || strcmp(cmd->name, "history") == 0) {
+>>>>>>> bb831988208e1307e54afa6be29cd0577c785306
         return 1;
     }
     return 0;
@@ -95,9 +99,12 @@ int run_builtin(CMD *cmd) {
     } else if (strcmp(cmd->name, "history") == 0) {
         builtin_history();
         return 0;
+<<<<<<< HEAD
     } else if (strcmp(cmd->name, "indexer") == 0) {
         builtin_indexer(cmd);
         return 0;
+=======
+>>>>>>> bb831988208e1307e54afa6be29cd0577c785306
     }
     return -1; 
 }

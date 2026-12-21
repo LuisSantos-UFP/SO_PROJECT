@@ -34,5 +34,9 @@ void print_command_list();
 void execute_command_list(void);
 void execute_simple(CMD *);
 void parse_line(char *);
+<<<<<<< HEAD
 void setup_signals(void);
 void builtin_indexer(CMD *cmd);
+=======
+void setup_signals(void);
+>>>>>>> bb831988208e1307e54afa6be29cd0577c785306
