@@ -10,12 +10,8 @@
 int shell_exit = 0;
 
 int is_builtin(CMD *cmd) {
-    if (cmd == NULL || cmd->name == NULL) {  return 0; }
-<<<<<<< HEAD
+     if (cmd == NULL || cmd->name == NULL) {  return 0; }
     if (strcmp(cmd->name, "cd") == 0 || strcmp(cmd->name, "pwd") == 0 || strcmp(cmd->name, "echo") == 0 || strcmp(cmd->name, "exit") == 0 || strcmp(cmd->name, "help") == 0 || strcmp(cmd->name, "history") == 0 || strcmp(cmd->name, "indexer") == 0) {
-=======
-    if (strcmp(cmd->name, "cd") == 0 || strcmp(cmd->name, "pwd") == 0 || strcmp(cmd->name, "echo") == 0 || strcmp(cmd->name, "exit") == 0 || strcmp(cmd->name, "help") == 0 || strcmp(cmd->name, "history") == 0) {
->>>>>>> bb831988208e1307e54afa6be29cd0577c785306
         return 1;
     }
     return 0;
@@ -75,6 +71,7 @@ void builtin_help(void) {
     printf("echo [text] - Print 'text' to the standard output.\n");
     printf("exit - Exit the shell.\n");
     printf("history - Show the list of previously entered commands.\n");
+    printf("indexer <directory> [-t <num_threads>] - Index a directory tree in background.\n");
     printf("help - Display this help message.\n");
 }
 
@@ -99,12 +96,9 @@ int run_builtin(CMD *cmd) {
     } else if (strcmp(cmd->name, "history") == 0) {
         builtin_history();
         return 0;
-<<<<<<< HEAD
     } else if (strcmp(cmd->name, "indexer") == 0) {
         builtin_indexer(cmd);
         return 0;
-=======
->>>>>>> bb831988208e1307e54afa6be29cd0577c785306
     }
     return -1; 
 }
