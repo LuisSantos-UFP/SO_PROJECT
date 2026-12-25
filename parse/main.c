@@ -1,9 +1,5 @@
-/*
- *  main.c
- *  parse
- */
-
 #include "header.h"
+#include <pthread.h>
 
 int main(void) {
     char *line;
@@ -32,5 +28,5 @@ int main(void) {
     }
     
     clear_history();
-    return 0;
+    pthread_exit(NULL);
 }

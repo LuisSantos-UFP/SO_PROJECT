@@ -71,7 +71,7 @@ void builtin_help(void) {
     printf("echo [text] - Print 'text' to the standard output.\n");
     printf("exit - Exit the shell.\n");
     printf("history - Show the list of previously entered commands.\n");
-    printf("indexer <directory> [-t <num_threads>] - Index a directory tree in background.\n");
+    printf("indexer <dir> [-t <n_threads>] - Index a directory tree in background.\n");
     printf("help - Display this help message.\n");
 }
 
