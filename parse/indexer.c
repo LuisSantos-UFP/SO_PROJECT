@@ -3,9 +3,10 @@
 #include <sys/stat.h>
 #include <errno.h>
 #include <pthread.h>
+#include <semaphore.h>
 
 #define MAX_THREADS 64
-#define MAX_EXT 100
+#define MAX_EXT 1000
 #define EXT_LEN 16
 
 typedef struct {
@@ -25,6 +26,9 @@ typedef struct {
     char *raiz; /* copia do caminho */
     int n_threads;
     Stats stats;
+    sem_t sem_files;
+    sem_t sem_folders;
+    sem_t sem_ext;
 } IndexJob;
 
 typedef struct {
@@ -33,9 +37,18 @@ typedef struct {
 } Worker;
 
 
+static void lock(sem_t *s) { /* funcoes de lock e unlock para fazer a verificacao de erros e nao termos de usar estes if's todos sempre que abrimos e fechamos o sem*/
+    if (sem_wait(s) == -1) { perror("sem_wait"); }
+}
+
+static void unlock(sem_t *s) {
+    if (sem_post(s) == -1) { perror("sem_post"); }
+}
 
 static void add_pasta(IndexJob *job) {
+    lock(&job->sem_folders);
     job->stats.n_pastas++;
+    unlock(&job->sem_folders);
 }
 
 static void add_extensao(Stats *s, const char *nome) {
@@ -58,9 +71,14 @@ static void add_extensao(Stats *s, const char *nome) {
 }
 
 static void add_ficheiro(IndexJob *job, const char *nome, long tamanho) {
+    lock(&job->sem_files);
     job->stats.ficheiros++;
-    job->stats.bytes+=tamanho; 
+    job->stats.bytes+=tamanho;
+    unlock(&job->sem_files);
+    
+    lock(&job->sem_ext);
     add_extensao(&job->stats, nome);
+    unlock(&job->sem_ext);
 }
 
 static void process(IndexJob *job, const char *pasta, const char *nome);
@@ -173,6 +191,9 @@ static void *t_boss(void *arg) {
 
     print_report(job);
 
+    if (sem_destroy(&job->sem_files) == -1) { perror("sem_destroy"); } /* libertacao dos semaforos se ocorrer erro na criacao dos threads*/
+    if (sem_destroy(&job->sem_folders) == -1) { perror("sem_destroy"); } /* similar ao free*/
+    if (sem_destroy(&job->sem_ext) == -1) { perror("sem_destroy"); } /* apenas libertamos quando todos os semaforos estao criados e nenhuma thread os esta a usar*/
     free(job->raiz);
     free(job);
     return NULL;
@@ -208,7 +229,6 @@ void builtin_indexer(CMD *cmd) {
 
     printf("Indexing directory: %s (threads: %ld)\n", dir, n_threads);
 
-    /* 1. reservar o pacote (calloc põe tudo a zero) */
     IndexJob *job = calloc(1, sizeof(IndexJob)); /* reserva 1 bloco vazio (com tudo a 0) do tamanho de IndexJob com o endereco guardado em job*/
     if (job == NULL) {
         perror("calloc");
@@ -221,12 +241,24 @@ void builtin_indexer(CMD *cmd) {
         free(job);
         return;
     }
+
     job->n_threads = n_threads;
+
+    if (sem_init(&job->sem_files, 0, 1) == -1 || sem_init(&job->sem_folders, 0, 1) == -1 || sem_init(&job->sem_ext, 0, 1) == -1) {
+        perror("sem_init");
+        free(job->raiz);
+        free(job);
+        return;
+    }
 
     pthread_t boss;
     int err = pthread_create(&boss, NULL, t_boss, job); /* cria a thread principal (boss) criadora e gestora das restantes threads*/
     if (err != 0) {
         fprintf(stderr, "indexer: pthread_create: %s\n", strerror(err));
+
+        if (sem_destroy(&job->sem_files) == -1) { perror("sem_destroy"); } /* libertacao dos semaforos se ocorrer erro na criacao dos threads*/
+        if (sem_destroy(&job->sem_folders) == -1) { perror("sem_destroy"); } /* similar ao free*/
+        if (sem_destroy(&job->sem_ext) == -1) { perror("sem_destroy"); } /* apenas libertamos quando todos os semaforos estao criados e nenhuma thread os esta a usar*/
         free(job->raiz);
         free(job);
         return;
