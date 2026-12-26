@@ -83,9 +83,8 @@ static void add_ficheiro(IndexJob *job, const char *nome, long tamanho) {
 
 static void process(IndexJob *job, const char *pasta, const char *nome);
 
-static void run(IndexJob *job, const char *path) {
+static void scan_dir(IndexJob *job, const char *path) {
     DIR *dir = opendir(path);
-
     if (dir == NULL) {
         perror(path);
         return;
@@ -103,7 +102,7 @@ static void run(IndexJob *job, const char *path) {
 }
 
 static void process(IndexJob *job, const char *pasta, const char *nome) {
-    if (strcmp(nome, ".") == 0 || strcmp(nome, "..") == 0) { /* '.' e a propria pasta e '..' a de pasta onde a pasta '.' esta inserida */
+    if (strcmp(nome, ".") == 0 || strcmp(nome, "..") == 0) { /* ignora '.' (a propria pasta) e '..' (a de pasta onde a pasta '.' esta inserida) */
         return;
     }
 
@@ -122,7 +121,7 @@ static void process(IndexJob *job, const char *pasta, const char *nome) {
 
     if (S_ISDIR(info.st_mode)) { /* pasta */
         add_pasta(job);
-        run(job, full);
+        scan_dir(job, full);
     } else if (S_ISREG(info.st_mode)) { /* ficheiro normal */
         add_ficheiro(job, nome, info.st_size);        
     }
@@ -198,6 +197,7 @@ static void *t_boss(void *arg) {
     free(job);
     return NULL;
 }
+
 
 void builtin_indexer(CMD *cmd) {
     const char *dir = cmd->argv[1];

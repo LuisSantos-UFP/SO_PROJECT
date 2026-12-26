@@ -11,7 +11,7 @@ int shell_exit = 0;
 
 int is_builtin(CMD *cmd) {
      if (cmd == NULL || cmd->name == NULL) {  return 0; }
-    if (strcmp(cmd->name, "cd") == 0 || strcmp(cmd->name, "pwd") == 0 || strcmp(cmd->name, "echo") == 0 || strcmp(cmd->name, "exit") == 0 || strcmp(cmd->name, "help") == 0 || strcmp(cmd->name, "history") == 0 || strcmp(cmd->name, "indexer") == 0) {
+    if (strcmp(cmd->name, "cd") == 0 || strcmp(cmd->name, "pwd") == 0 || strcmp(cmd->name, "echo") == 0 || strcmp(cmd->name, "exit") == 0 || strcmp(cmd->name, "help") == 0 || strcmp(cmd->name, "history") == 0 || strcmp(cmd->name, "indexer") == 0 || strcmp(cmd->name, "pbackup") == 0) {
         return 1;
     }
     return 0;
@@ -66,12 +66,13 @@ void builtin_exit(void) {
 
 void builtin_help(void) {
     printf("Available built-in commands:\n");
-    printf("cd [directory] - Change the current directory to 'directory'.\n");
+    printf("cd [dir] - Change the current directory to 'directory'.\n");
     printf("pwd - Print the current working directory.\n");
     printf("echo [text] - Print 'text' to the standard output.\n");
     printf("exit - Exit the shell.\n");
     printf("history - Show the list of previously entered commands.\n");
     printf("indexer <dir> [-t <n_threads>] - Index a directory tree in background.\n");
+    printf("pbackup <source> <destination> [-j <num_threads>] - Perform a parallel backup of a directory.\n");
     printf("help - Display this help message.\n");
 }
 
@@ -98,6 +99,9 @@ int run_builtin(CMD *cmd) {
         return 0;
     } else if (strcmp(cmd->name, "indexer") == 0) {
         builtin_indexer(cmd);
+        return 0;
+    } else if (strcmp(cmd->name, "pbackup") == 0) {
+        builtin_pbackup(cmd);
         return 0;
     }
     return -1; 

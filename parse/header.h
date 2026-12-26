@@ -30,3 +30,4 @@ void execute_simple(CMD *);
 void parse_line(char *);
 void setup_signals(void);
 void builtin_indexer(CMD *cmd);
+void builtin_pbackup(CMD *cmd);
